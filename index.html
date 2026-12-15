@@ -361,6 +361,29 @@
 
 
     /* ── USERS VIEW ── */
+    /* ── Gerador de contrato ── */
+    .ct-wrap { max-width: 860px; margin: 0 auto; padding: 24px; }
+    .ct-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; margin-bottom: 20px; }
+    .ct-card h3 { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+    .ct-hint { font-size: 13px; color: var(--text-3); margin-bottom: 14px; }
+    .ct-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .ct-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin-top: 16px; }
+    .ct-row { display: flex; flex-direction: column; padding: 6px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+    .ct-k { font-size: 11px; font-weight: 700; color: var(--text-3); }
+    .ct-v { font-size: 13px; color: var(--text); word-break: break-word; }
+    .ct-miss { color: #EF4444; font-weight: 600; }
+    .ct-escopo { max-height: 260px; overflow-y: auto; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; font-size: 12.5px; color: var(--text); line-height: 1.55; }
+    .ct-note, .ct-err, .ct-ok, .ct-report { font-size: 13px; border-radius: var(--radius); padding: 10px 12px; margin-top: 12px; }
+    .ct-note { background: var(--bg-surface); color: var(--text-2); border: 1px solid var(--border); }
+    .ct-err { background: rgba(239,68,68,.10); color: #EF4444; border: 1px solid rgba(239,68,68,.35); }
+    .ct-ok { background: rgba(16,185,129,.10); color: #10B981; border: 1px solid rgba(16,185,129,.35); }
+    .ct-report { background: var(--bg-surface); color: var(--text); border: 1px solid var(--border); }
+    .ct-err ul, .ct-ok ul, .ct-report ul { margin: 6px 0 0 18px; }
+    .ct-report li.ok { color: #10B981; } .ct-report li.warn { color: #F59E0B; }
+    .ct-tpl { display: flex; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .ct-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+    .ct-form input[type=text], .ct-form input:not([type]) { flex: 1; min-width: 200px; font-family: var(--font); font-size: 13px; padding: 8px 10px; border: 1px solid var(--border-md); border-radius: var(--radius); background: var(--bg-surface); color: var(--text); }
+    @media (max-width: 700px) { .ct-grid { grid-template-columns: 1fr; } }
     .users-container { max-width: 720px; margin: 0 auto; padding: 24px; }
     .users-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
     .users-table { background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border); overflow: hidden; }
@@ -463,6 +486,10 @@
       <button class="sb-nav-item" id="nav-users" onclick="setView('users')" style="display:none">
         <i class="ti ti-users"></i> <span>Usuários</span>
       </button>
+      <div class="sb-nav-label" style="margin-top:10px">Outros</div>
+      <button class="sb-nav-item" id="nav-contract" onclick="setView('contract')">
+        <i class="ti ti-file-text"></i> <span>Gerador de contrato</span>
+      </button>
     </nav>
     <div class="sb-footer">
       <div class="sb-user">
@@ -549,6 +576,22 @@
         <div id="intel-container" style="padding:24px;max-width:1100px;margin:0 auto"></div>
       </div>
 
+      <div id="view-contract" style="display:none">
+        <div class="ct-wrap">
+          <div style="margin-bottom:20px">
+            <h2 style="font-size:18px;font-weight:800;color:var(--text)">Gerador de contrato</h2>
+            <p style="font-size:13px;color:var(--text-3);margin-top:2px">Preenche a minuta do parceiro a partir do pedido de venda</p>
+          </div>
+          <div class="ct-card">
+            <h3><i class="ti ti-file-upload" style="font-size:14px;margin-right:6px"></i>Pedido de venda</h3>
+            <p class="ct-hint">Anexe o pedido de venda em PDF. O pedido e o contrato gerado não são salvos: ficam só no seu navegador.</p>
+            <input type="file" id="ct-pdf-input" accept="application/pdf,.pdf" style="display:none" onchange="ctOnPdf(this)">
+            <div class="ct-actions"><button class="btn-secondary" onclick="document.getElementById('ct-pdf-input').click()"><i class="ti ti-file-upload"></i> Selecionar pedido (PDF)</button></div>
+            <div id="ct-result"></div>
+          </div>
+          <div class="ct-card" id="ct-admin" style="display:none"></div>
+        </div>
+      </div>
       <div id="view-users" style="display:none">
         <div class="users-container">
           <div class="users-header">
@@ -2180,13 +2223,15 @@ function setView(v) {
   document.getElementById('view-diligence').style.display = v==='diligence' ? 'block' : 'none';
   document.getElementById('view-users').style.display = v==='users' ? 'block' : 'none';
   document.getElementById('view-intel').style.display = v==='intel' ? 'block' : 'none';
+  document.getElementById('view-contract').style.display = v==='contract' ? 'block' : 'none';
   document.getElementById('nav-pipeline').classList.toggle('active', v==='pipeline');
   document.getElementById('nav-activities').classList.toggle('active', v==='activities');
   document.getElementById('nav-valuation').classList.toggle('active', v==='valuation');
   document.getElementById('nav-diligence').classList.toggle('active', v==='diligence');
   document.getElementById('nav-intel').classList.toggle('active', v==='intel');
   document.getElementById('nav-users').classList.toggle('active', v==='users');
-  const titles = {pipeline:'Pipeline Comercial', activities:'Atividades', valuation:'Análise de Negócio', diligence:'Diligência', intel:'Inteligência', users:'Usuários'};
+  document.getElementById('nav-contract').classList.toggle('active', v==='contract');
+  const titles = {pipeline:'Pipeline Comercial', activities:'Atividades', valuation:'Análise de Negócio', diligence:'Diligência', intel:'Inteligência', users:'Usuários', contract:'Gerador de contrato'};
   document.getElementById('page-title').textContent = titles[v]||'';
   if (v==='activities') {
     Promise.all([
@@ -2197,10 +2242,531 @@ function setView(v) {
   if (v==='valuation') { loadValuationDeals().then(() => renderValuation()); }
   if (v==='diligence') { loadDiligenceDeals().then(() => renderDiligence()); }
   if (v==='intel') renderIntel();
+  if (v==='contract') ctOnEnter();
   if (v==='users') {
     if (currentUserRole !== 'admin') { toast('Acesso restrito.','error'); setView('pipeline'); return; }
     loadUsersView();
   }
+}
+
+// ── GERADOR DE CONTRATO ──
+// Lê o pedido de venda (PDF) no navegador e preenche a minuta (.docx) do parceiro.
+// Nada é salvo: o pedido e o contrato gerado ficam só no navegador de quem usa.
+// As minutas (sem dados de clientes) ficam num armazenamento privado do Supabase.
+const CONTRACT_BUCKET = 'contract-templates';
+const CT_DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const CT_W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+let ctPedido = null;      // dados lidos do último pedido
+let ctTemplates = [];     // minutas cadastradas
+let ctTplError = '';
+let ctPdfLib = null;
+
+function ctNormKey(s) {
+  return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+function ctLoadScript(src) {
+  return new Promise(function (res, rej) {
+    const s = document.createElement('script');
+    s.src = src; s.onload = res;
+    s.onerror = function () { rej(new Error('Não foi possível carregar ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+async function ctGetJsZip() {
+  if (!window.JSZip) await ctLoadScript('vendor/jszip.min.js');
+  return window.JSZip;
+}
+async function ctGetPdfJs() {
+  if (!ctPdfLib) {
+    const m = await import('./vendor/pdfjs.min.js');
+    m.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs.worker.min.js', document.baseURI).href;
+    ctPdfLib = m;
+  }
+  return ctPdfLib;
+}
+
+// ── LEITURA DO PEDIDO (PDF) ──
+async function ctReadPdfRows(file) {
+  const pdfjs = await ctGetPdfJs();
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const doc = await pdfjs.getDocument({ data: buf, isEvalSupported: false }).promise;
+  const rows = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    const byY = new Map();
+    tc.items.forEach(function (it) {
+      if (!it.str || !it.str.trim()) return;
+      const y = Math.round(it.transform[5]);
+      if (!byY.has(y)) byY.set(y, []);
+      byY.get(y).push({ x: it.transform[4], s: it.str.trim() });
+    });
+    Array.from(byY.keys()).sort(function (a, b) { return b - a; }).forEach(function (y) {
+      rows.push({ page: p, y: y, items: byY.get(y).sort(function (a, b) { return a.x - b.x; }).map(function (i) { return i.s; }) });
+    });
+  }
+  return rows;
+}
+
+function ctParsePedido(rows) {
+  const K = ctNormKey;
+  const kv = {};
+  let parceiro = '', plano = '';
+  rows.forEach(function (r) {
+    const full = r.items.join(' ');
+    const mt = /^PEDIDO DE VENDA\s+(.+)$/i.exec(full);
+    if (mt && !parceiro) parceiro = mt[1].trim();
+    const mp = /^Plano:\s*(.+)$/i.exec(full);
+    if (mp && !plano) plano = mp[1].trim();
+    if (r.items.length >= 2) {
+      const key = K(r.items[0].replace(/:\s*$/, ''));
+      if (key && !(key in kv)) kv[key] = r.items.slice(1).join(' ').trim();
+    }
+  });
+  const get = function (label) { return kv[K(label)] || ''; };
+  const d = {
+    parceiro: parceiro,
+    plano: plano,
+    pedido: get('Pedido de venda'),
+    dataPedido: get('Data'),
+    cliente: get('Cliente'),
+    cnpj: get('CNPJ'),
+    valor: get('Valor Mensalidade Contrato'),
+    decimoRaw: get('13ª Mensalidade'),
+    competencia: get('Competência Inicial'),
+    contatoNome: get('Nome Contato Principal'),
+    contatoEmail: get('Email Contato Principal'),
+    escopoLinhas: []
+  };
+  const dm = K(d.decimoRaw);
+  d.decimo = dm === 'sim' ? true : (dm === 'nao' ? false : null);
+
+  // Escopo: copia a seção "Descrição…" do final do pedido (sem o título da seção)
+  let start = -1;
+  rows.forEach(function (r, i) {
+    if (start < 0 && /^Descri[cç][aã]o\b/i.test(r.items.join(' ').normalize('NFC'))) start = i;
+  });
+  if (start >= 0) {
+    const sec = rows.slice(start + 1);
+    const count = {};
+    sec.forEach(function (r, i) {
+      if (i > 0 && sec[i - 1].page === r.page) { const g = sec[i - 1].y - r.y; count[g] = (count[g] || 0) + 1; }
+    });
+    let modal = 0, best = 0;
+    Object.keys(count).forEach(function (g) { if (count[g] > best) { best = count[g]; modal = Number(g); } });
+    sec.forEach(function (r, i) {
+      const t = r.items.join(' ').replace(/\s+/g, ' ').trim();
+      if (!t) return;
+      const cont = i > 0 && d.escopoLinhas.length && sec[i - 1].page === r.page &&
+        (sec[i - 1].y - r.y) < modal - 1.5 && !/^[-–>•]/.test(t);
+      if (cont) d.escopoLinhas[d.escopoLinhas.length - 1] += ' ' + t; else d.escopoLinhas.push(t);
+    });
+  }
+  d.escopo = d.escopoLinhas.join('\n');
+
+  // Problemas que impedem gerar
+  d.erros = [];
+  if (!d.parceiro) d.erros.push('Não encontrei o nome do parceiro no título do pedido.');
+  if (!d.cliente) d.erros.push('Cliente não encontrado no pedido.');
+  if (!d.cnpj) d.erros.push('CNPJ não encontrado no pedido.');
+  if (!d.valor) d.erros.push('Valor da mensalidade não encontrado no pedido.');
+  if (d.decimo === null) d.erros.push('13ª Mensalidade deve ser "Sim" ou "Não" no pedido.');
+  if (!d.competencia) d.erros.push('Competência inicial não encontrada no pedido.');
+  if (!d.escopoLinhas.length) d.erros.push('Não encontrei a seção "Descrição…" no final do pedido (usada no Escopo).');
+  return d;
+}
+
+// ── MINUTA (.docx) ──
+function ctOwnerP(n) {
+  while (n && !(n.namespaceURI === CT_W_NS && n.localName === 'p')) n = n.parentNode;
+  return n;
+}
+function ctSegs(p) {
+  const out = [];
+  Array.from(p.getElementsByTagNameNS(CT_W_NS, 't')).forEach(function (t) {
+    if (ctOwnerP(t) === p) out.push({ t: t, text: t.textContent });
+  });
+  return out;
+}
+function ctPText(p) { return ctSegs(p).map(function (s) { return s.text; }).join(''); }
+
+function ctReplaceRange(p, start, end, text) {
+  const segs = ctSegs(p);
+  let pos = 0, first = true;
+  segs.forEach(function (sg) {
+    const s = pos, e = pos + sg.text.length;
+    pos = e;
+    if (!(s < end && e > start)) return;
+    const before = sg.text.slice(0, Math.max(0, start - s));
+    const after = sg.text.slice(Math.min(sg.text.length, end - s));
+    sg.t.textContent = first ? (before + text + after) : after;
+    sg.t.setAttribute('xml:space', 'preserve');
+    first = false;
+  });
+}
+
+function ctFieldKey(raw) {
+  const c = ctNormKey(raw);
+  if (c.indexOf('descricaocompletadoescopo') >= 0 || c.indexOf('escopo') >= 0) return 'escopo';
+  if (c.indexOf('iniciodecompetencia') >= 0 || c.indexOf('competencia') >= 0) return 'competencia';
+  if (c.indexOf('cnpj') >= 0) return 'cnpj';
+  if (c.indexOf('organizationname') >= 0) return 'cliente';
+  if (c.indexOf('dealvalue') >= 0 || c.indexOf('dealvalor') >= 0) return 'valor';
+  if (c.indexOf('personemail') >= 0) return 'contatoEmail';
+  if (c.indexOf('personname') >= 0) return 'contatoNome';
+  return null;
+}
+const CT_FIELD_LABEL = {
+  cliente: 'Contratante (nome/razão social)', cnpj: 'Contratante (CPF/CNPJ)', valor: 'Valor',
+  competencia: 'Competência inicial', contatoNome: 'Comunicação (nome)', contatoEmail: 'Comunicação (e-mail)', escopo: 'Escopo'
+};
+
+// Analisa a estrutura da minuta (usado ao gerar e ao verificar/enviar a minuta)
+function ctAnalyze(doc) {
+  const paras = Array.from(doc.getElementsByTagNameNS(CT_W_NS, 'p'));
+  const res = { tokens: [], unknown: [], clausulas: [], data: null, escopoSozinho: true };
+  const re = /\[(?:[^\[\]]|\[[^\[\]]*\])*\]/g;
+  paras.forEach(function (p) {
+    const text = ctPText(p);
+    let m;
+    re.lastIndex = 0;
+    while ((m = re.exec(text)) !== null) {
+      const key = ctFieldKey(m[0]);
+      const tk = { p: p, start: m.index, end: m.index + m[0].length, raw: m[0], key: key, solo: text.trim() === m[0] };
+      if (key) { res.tokens.push(tk); if (key === 'escopo' && !tk.solo) res.escopoSozinho = false; }
+      else res.unknown.push(m[0]);
+    }
+    if (text.indexOf('Décimo Terceiro') >= 0 && text.indexOf('parcela adicional') >= 0) res.clausulas.push(p);
+  });
+  for (let i = 0; i < paras.length; i++) {
+    if (ctPText(paras[i]).trim().toUpperCase() !== 'LOCAL E DATA:') continue;
+    for (let j = i + 1; j < Math.min(i + 4, paras.length); j++) {
+      const t = ctPText(paras[j]);
+      const m = /[—–\-_]{3,}/.exec(t);
+      if (m) { res.data = { p: paras[j], text: t, index: m.index, end: m.index + m[0].length }; break; }
+    }
+    break;
+  }
+  return res;
+}
+
+async function ctOpenDocx(buf) {
+  const JSZip = await ctGetJsZip();
+  const zip = await JSZip.loadAsync(buf);
+  const f = zip.file('word/document.xml');
+  if (!f) throw new Error('O arquivo não parece ser um .docx válido.');
+  const xml = await f.async('string');
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('Não consegui ler o conteúdo da minuta.');
+  // campos em cabeçalho/rodapé não são suportados: apenas detecta
+  const extra = [];
+  const names = Object.keys(zip.files).filter(function (n) { return /^word\/(header|footer)\d*\.xml$/.test(n); });
+  for (let i = 0; i < names.length; i++) {
+    const d2 = new DOMParser().parseFromString(await zip.file(names[i]).async('string'), 'application/xml');
+    Array.from(d2.getElementsByTagNameNS(CT_W_NS, 'p')).forEach(function (p) {
+      const mm = ctPText(p).match(/\[(?:[^\[\]]|\[[^\[\]]*\])*\]/g);
+      if (mm) mm.forEach(function (x) { extra.push(x); });
+    });
+  }
+  return { zip: zip, doc: doc, extraUnknown: extra };
+}
+
+function ctRemoveParagraph(p) {
+  const parent = p.parentNode;
+  const isP = function (n) { return n && n.nodeType === 1 && n.namespaceURI === CT_W_NS && n.localName === 'p'; };
+  const isEmpty = function (n) { return isP(n) && ctPText(n).trim() === '' && !n.getElementsByTagNameNS(CT_W_NS, 'drawing').length; };
+  let prev = p.previousSibling; while (prev && prev.nodeType !== 1) prev = prev.previousSibling;
+  let next = p.nextSibling; while (next && next.nodeType !== 1) next = next.nextSibling;
+  if (isEmpty(prev)) parent.removeChild(prev); else if (isEmpty(next)) parent.removeChild(next);
+  parent.removeChild(p);
+  if (parent.localName === 'tc' && !Array.from(parent.childNodes).some(isP)) {
+    parent.appendChild(parent.ownerDocument.createElementNS(CT_W_NS, 'w:p'));
+  }
+}
+
+function ctFmtDataExtenso(dt) {
+  return dt.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+// Verifica uma minuta (sem dados de cliente) e devolve o relatório
+async function ctInspectMinuta(buf) {
+  const o = await ctOpenDocx(buf);
+  const a = ctAnalyze(o.doc);
+  const found = {};
+  a.tokens.forEach(function (t) { found[t.key] = (found[t.key] || 0) + 1; });
+  return { found: found, unknown: a.unknown.concat(o.extraUnknown), clausulas: a.clausulas.length, data: !!a.data, escopoSozinho: a.escopoSozinho };
+}
+
+// Preenche a minuta com os dados do pedido
+async function ctFillMinuta(buf, d) {
+  const o = await ctOpenDocx(buf);
+  const a = ctAnalyze(o.doc);
+  const erros = [], notas = [];
+
+  a.unknown.concat(o.extraUnknown).forEach(function (u) { erros.push('Campo desconhecido na minuta: ' + u); });
+  if (!a.escopoSozinho) erros.push('O campo do Escopo precisa estar sozinho no parágrafo da minuta.');
+
+  // 13ª mensalidade
+  if (d.decimo === true) {
+    if (!a.clausulas.length) erros.push('A minuta deste parceiro não contém a cláusula do Décimo Terceiro. Revise a minuta antes de gerar.');
+    else notas.push('Cláusula do Décimo Terceiro mantida (13ª mensalidade: Sim).');
+  } else if (d.decimo === false) {
+    a.clausulas.forEach(function (p) { ctRemoveParagraph(p); });
+    notas.push(a.clausulas.length ? 'Cláusula do Décimo Terceiro removida (13ª mensalidade: Não).' : 'Sem cláusula do Décimo Terceiro na minuta (13ª mensalidade: Não).');
+  }
+
+  // Campos
+  const valores = {
+    cliente: d.cliente, cnpj: d.cnpj, valor: d.valor, competencia: d.competencia,
+    contatoNome: d.contatoNome, contatoEmail: d.contatoEmail
+  };
+  const faltando = {};
+  const porP = new Map();
+  a.tokens.forEach(function (t) { if (!porP.has(t.p)) porP.set(t.p, []); porP.get(t.p).push(t); });
+  porP.forEach(function (list, p) {
+    list.sort(function (x, y) { return y.start - x.start; });
+    list.forEach(function (t) {
+      if (t.key === 'escopo') return;
+      const v = valores[t.key];
+      if (!v) { faltando[t.key] = true; return; }
+      ctReplaceRange(p, t.start, t.end, v);
+    });
+  });
+  Object.keys(faltando).forEach(function (k) { erros.push('O pedido não traz o dado para o campo "' + CT_FIELD_LABEL[k] + '".'); });
+
+  // Escopo: um parágrafo por linha copiada do pedido
+  a.tokens.filter(function (t) { return t.key === 'escopo' && t.solo; }).forEach(function (t) {
+    const base = t.p;
+    d.escopoLinhas.forEach(function (linha) {
+      const clone = base.cloneNode(true);
+      ctReplaceRange(clone, 0, ctPText(clone).length, linha);
+      base.parentNode.insertBefore(clone, base);
+    });
+    base.parentNode.removeChild(base);
+  });
+
+  // Data
+  if (!a.data) erros.push('Não encontrei o campo de data em "LOCAL E DATA" na minuta.');
+  else {
+    const dataTxt = ctFmtDataExtenso(new Date());
+    const prefix = a.data.text.slice(0, a.data.index);
+    if (/[A-Za-zÀ-ÿ]/.test(prefix)) {
+      if (/,\s*$/.test(prefix)) ctReplaceRange(a.data.p, a.data.index, a.data.end, dataTxt);
+      else ctReplaceRange(a.data.p, prefix.replace(/\s+$/, '').length, a.data.end, ', ' + dataTxt);
+    } else ctReplaceRange(a.data.p, 0, a.data.end, 'São Paulo, ' + dataTxt);
+    notas.push('Data preenchida: ' + dataTxt + '.');
+  }
+
+  if (erros.length) return { erros: erros, notas: notas, blob: null };
+  let xml = new XMLSerializer().serializeToString(o.doc);
+  if (xml.indexOf('<?xml') !== 0) xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + xml;
+  o.zip.file('word/document.xml', xml, { createFolders: false });
+  const blob = await o.zip.generateAsync({ type: 'blob', mimeType: CT_DOCX_MIME, compression: 'DEFLATE' });
+  return { erros: [], notas: notas, blob: blob };
+}
+
+// ── TELA ──
+function ctRole() { return (typeof currentUserRole !== 'undefined' && currentUserRole) ? currentUserRole : ''; }
+function ctFindTemplate(partner) {
+  const k = ctNormKey(partner);
+  for (let i = 0; i < ctTemplates.length; i++) if (ctTemplates[i].partner_key === k) return ctTemplates[i];
+  return null;
+}
+async function ctLoadTemplates() {
+  ctTplError = '';
+  const r = await sb.from('contract_templates').select('*').order('partner_name');
+  if (r.error) { ctTemplates = []; ctTplError = 'Não foi possível carregar as minutas. Confira se o SQL das minutas foi executado no Supabase.'; return; }
+  ctTemplates = r.data || [];
+}
+function ctRow(label, value, ok) {
+  return '<div class="ct-row"><div class="ct-k">' + esc(label) + '</div><div class="ct-v">' +
+    (value ? esc(value) : '<span class="ct-miss">não encontrado</span>') + '</div></div>';
+}
+
+function ctRenderPedido() {
+  const box = document.getElementById('ct-result');
+  const d = ctPedido;
+  if (!box || !d) return;
+  const tpl = d.parceiro ? ctFindTemplate(d.parceiro) : null;
+  const erros = d.erros.slice();
+  if (d.parceiro && !tpl) erros.push('Não há minuta cadastrada para o parceiro "' + d.parceiro + '". Peça a um administrador para cadastrá-la em Minutas.');
+  const pode = erros.length === 0 && (ctRole() === 'admin' || ctRole() === 'editor');
+  let h = '<div class="ct-grid">' +
+    ctRow('Parceiro', d.parceiro) + ctRow('Plano', d.plano) + ctRow('Pedido', d.pedido) +
+    ctRow('Cliente', d.cliente) + ctRow('CNPJ', d.cnpj) + ctRow('Valor da mensalidade', d.valor) +
+    ctRow('Competência inicial', d.competencia) +
+    ctRow('13ª mensalidade', d.decimo === true ? 'Sim (a cláusula do Décimo Terceiro será mantida)' : (d.decimo === false ? 'Não (a cláusula do Décimo Terceiro será removida)' : '')) +
+    ctRow('Contato principal', d.contatoNome) + ctRow('E-mail do contato', d.contatoEmail) + '</div>';
+  h += '<div class="ct-k" style="margin:14px 0 6px">Escopo (copiado do final do pedido)</div><div class="ct-escopo">';
+  if (d.escopoLinhas.length) d.escopoLinhas.forEach(function (l) { h += '<div>' + esc(l) + '</div>'; });
+  else h += '<span class="ct-miss">não encontrado</span>';
+  h += '</div>';
+  if (erros.length) {
+    h += '<div class="ct-err"><b>Não é possível gerar o contrato:</b><ul>';
+    erros.forEach(function (e) { h += '<li>' + esc(e) + '</li>'; });
+    h += '</ul></div>';
+  } else if (ctRole() === 'viewer') {
+    h += '<div class="ct-note">Seu perfil é somente leitura, então não gera contratos.</div>';
+  } else {
+    h += '<div class="ct-note">Confira os dados acima. Eles vão direto para o contrato.</div>';
+  }
+  h += '<div class="ct-actions" style="margin-top:14px">';
+  if (pode) h += '<button class="btn-secondary" id="ct-gen-btn" onclick="ctGenerate()" style="background:var(--accent);border-color:var(--accent);color:#fff"><i class="ti ti-file-download"></i> Gerar contrato (.docx)</button>';
+  h += '<button class="btn-secondary" onclick="ctClear()">Limpar</button></div><div id="ct-gen-msg"></div>';
+  box.innerHTML = h;
+}
+function ctClear() { ctPedido = null; const b = document.getElementById('ct-result'); if (b) b.innerHTML = ''; }
+
+async function ctOnPdf(inp) {
+  const f = inp.files && inp.files[0];
+  inp.value = '';
+  if (!f) return;
+  const box = document.getElementById('ct-result');
+  box.innerHTML = '<div class="ct-note">Lendo o pedido…</div>';
+  try {
+    await ctLoadTemplates();
+    const rows = await ctReadPdfRows(f);
+    ctPedido = ctParsePedido(rows);
+    ctRenderPedido();
+  } catch (e) {
+    ctPedido = null;
+    box.innerHTML = '<div class="ct-err">Não foi possível ler este PDF. ' + esc(e && e.message ? e.message : '') + '</div>';
+  }
+}
+
+function ctDownload(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+
+async function ctGenerate() {
+  const d = ctPedido;
+  const msg = document.getElementById('ct-gen-msg');
+  const btn = document.getElementById('ct-gen-btn');
+  if (!d || !msg) return;
+  const tpl = ctFindTemplate(d.parceiro);
+  if (!tpl) { msg.innerHTML = '<div class="ct-err">Minuta do parceiro não encontrada.</div>'; return; }
+  if (btn) btn.disabled = true;
+  msg.innerHTML = '<div class="ct-note">Gerando o contrato…</div>';
+  try {
+    const dl = await sb.storage.from(CONTRACT_BUCKET).download(tpl.file_path);
+    if (dl.error || !dl.data) throw new Error('Não consegui baixar a minuta do parceiro.');
+    const res = await ctFillMinuta(await dl.data.arrayBuffer(), d);
+    if (res.erros.length) {
+      let h = '<div class="ct-err"><b>Contrato não gerado:</b><ul>';
+      res.erros.forEach(function (e) { h += '<li>' + esc(e) + '</li>'; });
+      msg.innerHTML = h + '</ul></div>';
+    } else {
+      const nome = ('Contrato - ' + d.cliente).replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) + '.docx';
+      ctDownload(res.blob, nome);
+      let h = '<div class="ct-ok"><b>Contrato gerado e baixado.</b><ul>';
+      res.notas.forEach(function (n) { h += '<li>' + esc(n) + '</li>'; });
+      msg.innerHTML = h + '</ul>Abra o arquivo e revise antes de enviar.</div>';
+    }
+  } catch (e) {
+    msg.innerHTML = '<div class="ct-err">' + esc(e && e.message ? e.message : 'Erro ao gerar o contrato.') + '</div>';
+  }
+  if (btn) btn.disabled = false;
+}
+
+// ── MINUTAS (somente admin) ──
+function ctReportHtml(rep, nome) {
+  let h = '<div class="ct-report"><b>Verificação da minuta: ' + esc(nome) + '</b><ul>';
+  Object.keys(CT_FIELD_LABEL).forEach(function (k) {
+    const n = rep.found[k] || 0;
+    h += '<li class="' + (n ? 'ok' : 'warn') + '">' + (n ? '✓ ' : '! ') + esc(CT_FIELD_LABEL[k]) + ': ' + (n ? n + ' campo(s) encontrado(s)' : 'campo não encontrado') + '</li>';
+  });
+  h += '<li class="' + (rep.clausulas ? 'ok' : 'warn') + '">' + (rep.clausulas ? '✓ ' : '! ') + 'Cláusula do Décimo Terceiro: ' + (rep.clausulas ? 'presente' : 'ausente (pedidos com 13ª "Sim" serão bloqueados)') + '</li>';
+  h += '<li class="' + (rep.data ? 'ok' : 'warn') + '">' + (rep.data ? '✓ ' : '! ') + 'Data em "LOCAL E DATA": ' + (rep.data ? 'encontrada' : 'não encontrada') + '</li>';
+  if (!rep.escopoSozinho) h += '<li class="warn">! O campo do Escopo está junto de outro texto no mesmo parágrafo</li>';
+  rep.unknown.forEach(function (u) { h += '<li class="warn">! Campo desconhecido: ' + esc(u) + '</li>'; });
+  return h + '</ul></div>';
+}
+
+function ctRenderAdmin() {
+  const box = document.getElementById('ct-admin');
+  if (!box) return;
+  if (ctRole() !== 'admin') { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  let h = '<h3>Minutas dos parceiros</h3><p class="ct-hint">Uma minuta (.docx) por parceiro. O nome do parceiro deve ser igual ao que aparece no título do pedido de venda.</p>';
+  if (ctTplError) h += '<div class="ct-err">' + esc(ctTplError) + '</div>';
+  h += '<div class="ct-tpl-list">';
+  if (!ctTemplates.length && !ctTplError) h += '<div class="ct-note">Nenhuma minuta cadastrada ainda.</div>';
+  ctTemplates.forEach(function (t, i) {
+    h += '<div class="ct-tpl"><div style="flex:1;min-width:0"><div style="font-weight:700;color:var(--text)">' + esc(t.partner_name) + '</div>' +
+      '<div style="font-size:12px;color:var(--text-3)">' + esc(t.file_name || '') + (t.updated_at ? ' · atualizada em ' + esc(new Date(t.updated_at).toLocaleDateString('pt-BR')) : '') + '</div></div>' +
+      '<button class="btn-secondary" onclick="ctVerifyTpl(' + i + ')">Verificar</button>' +
+      '<button class="btn-secondary" onclick="ctReplaceTpl(' + i + ')">Substituir</button>' +
+      '<button class="btn-secondary" onclick="ctDeleteTpl(' + i + ')">Remover</button></div>';
+  });
+  h += '</div><div class="ct-form"><input id="ct-tpl-name" placeholder="Nome do parceiro (ex.: Efforts)">' +
+    '<input id="ct-tpl-file" type="file" accept=".docx">' +
+    '<button class="btn-secondary" onclick="ctUploadTpl()"><i class="ti ti-upload"></i> Enviar minuta</button></div><div id="ct-tpl-msg"></div>';
+  box.innerHTML = h;
+}
+
+async function ctUploadTpl() {
+  const msg = document.getElementById('ct-tpl-msg');
+  const name = (document.getElementById('ct-tpl-name').value || '').trim();
+  const f = document.getElementById('ct-tpl-file').files[0];
+  if (ctRole() !== 'admin') return;
+  if (!name || !ctNormKey(name)) { msg.innerHTML = '<div class="ct-err">Informe o nome do parceiro.</div>'; return; }
+  if (!f || !/\.docx$/i.test(f.name)) { msg.innerHTML = '<div class="ct-err">Selecione a minuta em formato .docx.</div>'; return; }
+  msg.innerHTML = '<div class="ct-note">Verificando e enviando…</div>';
+  try {
+    const buf = await f.arrayBuffer();
+    const rep = await ctInspectMinuta(buf);
+    const key = ctNormKey(name);
+    const path = key + '.docx';
+    const up = await sb.storage.from(CONTRACT_BUCKET).upload(path, new Blob([buf], { type: CT_DOCX_MIME }), { upsert: true, contentType: CT_DOCX_MIME });
+    if (up.error) throw new Error('Falha ao enviar a minuta: ' + up.error.message);
+    const { data: u } = await sb.auth.getUser();
+    const row = { partner_key: key, partner_name: name, file_path: path, file_name: f.name, updated_at: new Date().toISOString(), updated_by: (u && u.user && u.user.email) || '' };
+    const r = await sb.from('contract_templates').upsert(row, { onConflict: 'partner_key' });
+    if (r.error) throw new Error('Falha ao registrar a minuta: ' + r.error.message);
+    await ctLoadTemplates();
+    ctRenderAdmin();
+    document.getElementById('ct-tpl-msg').innerHTML = '<div class="ct-ok">Minuta de ' + esc(name) + ' enviada.</div>' + ctReportHtml(rep, f.name);
+  } catch (e) {
+    msg.innerHTML = '<div class="ct-err">' + esc(e && e.message ? e.message : 'Erro ao enviar a minuta.') + '</div>';
+  }
+}
+async function ctVerifyTpl(i) {
+  const t = ctTemplates[i]; const msg = document.getElementById('ct-tpl-msg');
+  if (!t || !msg) return;
+  msg.innerHTML = '<div class="ct-note">Verificando…</div>';
+  try {
+    const dl = await sb.storage.from(CONTRACT_BUCKET).download(t.file_path);
+    if (dl.error || !dl.data) throw new Error('Não consegui baixar a minuta.');
+    msg.innerHTML = ctReportHtml(await ctInspectMinuta(await dl.data.arrayBuffer()), t.partner_name);
+  } catch (e) { msg.innerHTML = '<div class="ct-err">' + esc(e && e.message ? e.message : 'Erro.') + '</div>'; }
+}
+function ctReplaceTpl(i) {
+  const t = ctTemplates[i];
+  if (!t) return;
+  document.getElementById('ct-tpl-name').value = t.partner_name;
+  document.getElementById('ct-tpl-msg').innerHTML = '<div class="ct-note">Selecione o novo arquivo .docx de ' + esc(t.partner_name) + ' e clique em Enviar minuta.</div>';
+  document.getElementById('ct-tpl-file').click();
+}
+async function ctDeleteTpl(i) {
+  const t = ctTemplates[i];
+  if (!t || ctRole() !== 'admin') return;
+  if (!confirm('Remover a minuta de ' + t.partner_name + '?')) return;
+  const a = await sb.storage.from(CONTRACT_BUCKET).remove([t.file_path]);
+  const b = await sb.from('contract_templates').delete().eq('id', t.id);
+  if (a.error || b.error) { toast('Erro ao remover a minuta.', 'error'); return; }
+  toast('Minuta removida.');
+  await ctLoadTemplates();
+  ctRenderAdmin();
+}
+
+async function ctOnEnter() {
+  await ctLoadTemplates();
+  ctRenderAdmin();
+  if (ctPedido) ctRenderPedido();
 }
 
 // ── ESCAPE FECHA MODAL ──
