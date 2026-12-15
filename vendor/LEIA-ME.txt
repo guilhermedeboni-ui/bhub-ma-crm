@@ -1,0 +1,4 @@
+Bibliotecas do Gerador de contrato (versoes fixas, hospedadas aqui de proposito):
+- pdfjs.min.js e pdfjs.worker.min.js = pdfjs-dist 6.4.299 (Apache-2.0), leitura de PDF
+- jszip.min.js = jszip 3.10.1 (MIT), leitura e escrita de .docx
+Nao atualizar sem testar o Gerador de contrato.
