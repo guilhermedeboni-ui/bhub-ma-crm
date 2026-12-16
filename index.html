@@ -389,6 +389,10 @@
     .ct-input[readonly], .ct-ta[readonly] { opacity: .75; }
     .ct-edited { font-size: 10px; font-weight: 700; color: #F59E0B; background: rgba(245,158,11,.12); border-radius: 10px; padding: 1px 7px; margin-left: 6px; }
     .ct-link { font-family: var(--font); font-size: 11px; background: none; border: none; color: var(--accent); cursor: pointer; padding: 0 0 0 6px; text-decoration: underline; }
+    .ct-minuta { display: flex; gap: 10px; align-items: center; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-top: 14px; }
+    .ct-14 { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
+    .ct-14 label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); padding: 4px 0; cursor: pointer; }
+    .ct-14 label input[type=radio] { width: 16px; height: 16px; min-width: 16px; margin: 0; padding: 0; flex: none; accent-color: var(--accent); }
     @media (max-width: 700px) { .ct-grid { grid-template-columns: 1fr; } }
     .users-container { max-width: 720px; margin: 0 auto; padding: 24px; }
     .users-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
@@ -2371,6 +2375,10 @@ function ctParsePedido(rows) {
   d.escopo = d.escopoLinhas.join('\n');
   d.valorTxt = d.valor;
   d.orig = { valor: d.valor, escopo: d.escopo };
+  d.mencao14 = rows.some(function (r) { return /d[eé]cimo\s*quarto|14\s*[ºo°ª]?\s*(sal[aá]rio|mensalidade|parcela)/i.test(r.items.join(' ')); });
+  d.decimo14 = null;
+  d.minuta = null;
+  d.minutaErro = '';
 
   // Problemas que impedem gerar
   d.erros = [];
@@ -2430,7 +2438,7 @@ const CT_FIELD_LABEL = {
 // Analisa a estrutura da minuta (usado ao gerar e ao verificar/enviar a minuta)
 function ctAnalyze(doc) {
   const paras = Array.from(doc.getElementsByTagNameNS(CT_W_NS, 'p'));
-  const res = { tokens: [], unknown: [], clausulas: [], data: null, escopoSozinho: true };
+  const res = { tokens: [], unknown: [], clausulas: [], clausulas14: [], data: null, escopoSozinho: true };
   const re = /\[(?:[^\[\]]|\[[^\[\]]*\])*\]/g;
   paras.forEach(function (p) {
     const text = ctPText(p);
@@ -2443,6 +2451,7 @@ function ctAnalyze(doc) {
       else res.unknown.push(m[0]);
     }
     if (text.indexOf('Décimo Terceiro') >= 0 && text.indexOf('parcela adicional') >= 0) res.clausulas.push(p);
+    if (text.indexOf('Décimo Quarto') >= 0 && text.indexOf('parcela adicional') >= 0) res.clausulas14.push(p);
   });
   for (let i = 0; i < paras.length; i++) {
     if (ctPText(paras[i]).trim().toUpperCase() !== 'LOCAL E DATA:') continue;
@@ -2500,7 +2509,7 @@ async function ctInspectMinuta(buf) {
   const a = ctAnalyze(o.doc);
   const found = {};
   a.tokens.forEach(function (t) { found[t.key] = (found[t.key] || 0) + 1; });
-  return { found: found, unknown: a.unknown.concat(o.extraUnknown), clausulas: a.clausulas.length, data: !!a.data, escopoSozinho: a.escopoSozinho };
+  return { found: found, unknown: a.unknown.concat(o.extraUnknown), clausulas: a.clausulas.length, clausulas14: a.clausulas14.length, data: !!a.data, escopoSozinho: a.escopoSozinho };
 }
 
 // Preenche a minuta com os dados do pedido
@@ -2519,6 +2528,17 @@ async function ctFillMinuta(buf, d) {
   } else if (d.decimo === false) {
     a.clausulas.forEach(function (p) { ctRemoveParagraph(p); });
     notas.push(a.clausulas.length ? 'Cláusula do Décimo Terceiro removida (13ª mensalidade: Não).' : 'Sem cláusula do Décimo Terceiro na minuta (13ª mensalidade: Não).');
+  }
+
+  // 14º salário (informado pelo vendedor no CRM)
+  if (d.decimo14 === true) {
+    if (!a.clausulas14.length) erros.push('A minuta deste parceiro não contém a cláusula do Décimo Quarto. Revise a minuta antes de gerar.');
+    else notas.push('Cláusula do Décimo Quarto mantida (14º salário: Sim, informado no CRM).');
+  } else if (d.decimo14 === false) {
+    a.clausulas14.forEach(function (p) { ctRemoveParagraph(p); });
+    notas.push(a.clausulas14.length ? 'Cláusula do Décimo Quarto removida (14º salário: Não, informado no CRM).' : 'Sem cláusula do Décimo Quarto na minuta (14º salário: Não).');
+  } else if (a.clausulas14.length) {
+    erros.push('A minuta contém a cláusula do Décimo Quarto: informe se o contrato tem 14º salário (Sim ou Não).');
   }
 
   // Campos
@@ -2612,11 +2632,24 @@ function ctSyncFields() {
   const n = ctParseValor(d.valorTxt);
   d.valor = n === null ? '' : ctFmtValor(n);
 }
+function ctMostra14() {
+  const d = ctPedido;
+  return !!(d && d.minuta && (d.minuta.c14 > 0 || d.mencao14));
+}
+function ctSet14(v) {
+  if (!ctPedido) return;
+  ctPedido.decimo14 = v === 'sim';
+  ctRefreshGate();
+}
 function ctProblems() {
   const d = ctPedido, out = [];
   if (!String(d.valorTxt || '').trim()) out.push('Informe o valor da mensalidade.');
   else if (!d.valor) out.push('Valor da mensalidade inválido. Use o formato 700,00 ou R$ 1.500,00.');
   if (!d.escopoLinhas.length) out.push('Informe o escopo.');
+  if (ctMostra14()) {
+    if (d.decimo14 === null) out.push('Informe se o contrato tem 14º salário (Sim ou Não).');
+    else if (d.decimo14 === true && d.minuta && !d.minuta.c14) out.push('A minuta deste parceiro não contém a cláusula do Décimo Quarto. Revise a minuta antes de gerar.');
+  }
   return out;
 }
 function ctEdited() {
@@ -2640,6 +2673,8 @@ function ctRefreshGate() {
     }
     fe.innerHTML = h;
   }
+  const wn = document.getElementById('ct-field-warn');
+  if (wn) wn.innerHTML = (d.mencao14 && d.decimo14 === false) ? '<div class="ct-note" style="border-color:rgba(245,158,11,.5)">Atenção: o texto do pedido menciona 14º salário, mas você marcou "Não". Confirme antes de gerar.</div>' : '';
   const btn = document.getElementById('ct-gen-btn');
   if (btn) btn.disabled = probs.length > 0;
   const ed = ctEdited();
@@ -2664,6 +2699,35 @@ function ctRestore(which) {
   ctRefreshGate();
 }
 
+async function ctLoadMinutaInfo(d) {
+  d.minuta = null; d.minutaErro = '';
+  const tpl = d.parceiro ? ctFindTemplate(d.parceiro) : null;
+  if (!tpl) return;
+  try {
+    const dl = await sb.storage.from(CONTRACT_BUCKET).download(tpl.file_path);
+    if (dl.error || !dl.data) throw new Error('x');
+    const rep = await ctInspectMinuta(await dl.data.arrayBuffer());
+    d.minuta = { c13: rep.clausulas, c14: rep.clausulas14, nome: tpl.file_name || '', atualizada: tpl.updated_at || '' };
+  } catch (e) {
+    d.minutaErro = 'Não consegui ler a minuta cadastrada para este parceiro.';
+  }
+}
+function ctMinutaLabel(tpl) {
+  return (tpl.file_name || 'minuta') + (tpl.updated_at ? ' (atualizada em ' + new Date(tpl.updated_at).toLocaleDateString('pt-BR') + ')' : '');
+}
+async function ctDownloadMinuta() {
+  const d = ctPedido, msg = document.getElementById('ct-gen-msg');
+  const tpl = d ? ctFindTemplate(d.parceiro) : null;
+  if (!tpl) return;
+  try {
+    const dl = await sb.storage.from(CONTRACT_BUCKET).download(tpl.file_path);
+    if (dl.error || !dl.data) throw new Error('Não consegui baixar a minuta.');
+    ctDownload(dl.data, tpl.file_name || 'minuta.docx');
+  } catch (e) {
+    if (msg) msg.innerHTML = '<div class="ct-err">' + esc(e && e.message ? e.message : 'Não consegui baixar a minuta.') + '</div>';
+  }
+}
+
 function ctRenderPedido() {
   const box = document.getElementById('ct-result');
   const d = ctPedido;
@@ -2671,11 +2735,15 @@ function ctRenderPedido() {
   const tpl = d.parceiro ? ctFindTemplate(d.parceiro) : null;
   const erros = d.erros.slice();
   if (d.parceiro && !tpl) erros.push('Não há minuta cadastrada para o parceiro "' + d.parceiro + '". Peça a um administrador para cadastrá-la em Minutas.');
+  if (d.minutaErro) erros.push(d.minutaErro);
   const role = ctRole();
   const podeEditar = role === 'admin' || role === 'editor';
   const pode = erros.length === 0 && podeEditar;
   const ro = podeEditar ? '' : ' readonly';
-  let h = '<div class="ct-grid">' +
+  let h = '';
+  if (tpl) h += '<div class="ct-minuta"><i class="ti ti-file-text"></i><div style="flex:1;min-width:0"><div class="ct-k">Minuta utilizada como referência</div><div class="ct-v">' + esc(ctMinutaLabel(tpl)) + '</div></div>' +
+    '<button type="button" class="btn-secondary" onclick="ctDownloadMinuta()"><i class="ti ti-download"></i> Baixar minuta</button></div>';
+  h += '<div class="ct-grid">' +
     ctRow('Parceiro', d.parceiro) + ctRow('Plano', d.plano) + ctRow('Pedido', d.pedido) +
     ctRow('Cliente', d.cliente) + ctRow('CNPJ', d.cnpj) +
     '<div class="ct-row"><div class="ct-k">Valor da mensalidade <span class="ct-edited" id="ct-valor-ed" style="display:none">editado</span>' +
@@ -2689,7 +2757,14 @@ function ctRenderPedido() {
   if (!d.orig.escopo) h += '<div class="ct-note" style="margin:0 0 8px">Não encontrei a seção "Descrição…" no final do pedido. Digite o escopo abaixo.</div>';
   h += '<textarea class="ct-ta" id="ct-escopo-ta" rows="12" spellcheck="false"' + ro + ' oninput="ctRefreshGate()">' + esc(d.escopoLinhas.join('\n')) + '</textarea>';
   h += '<div class="ct-hint" style="margin:6px 0 0">Cada linha vira um parágrafo no contrato.</div>';
-  h += '<div id="ct-field-err"></div>';
+  if (ctMostra14()) {
+    const dis = podeEditar ? '' : ' disabled';
+    h += '<div class="ct-k" style="margin:14px 0 6px">14º salário <span class="ct-edited">informar</span></div>' +
+      '<div class="ct-14"><div class="ct-hint" style="margin:0 0 6px">O portal de vendas não traz essa informação de forma estruturada. Confirme: o contrato deve ter a cláusula do Décimo Quarto?' + (d.mencao14 ? ' O texto do pedido menciona 14º salário.' : '') + '</div>' +
+      '<label><input type="radio" name="ct14" value="sim"' + (d.decimo14 === true ? ' checked' : '') + dis + ' onchange="ctSet14(\'sim\')"> Sim, incluir a cláusula</label>' +
+      '<label><input type="radio" name="ct14" value="nao"' + (d.decimo14 === false ? ' checked' : '') + dis + ' onchange="ctSet14(\'nao\')"> Não, remover a cláusula</label></div>';
+  }
+  h += '<div id="ct-field-warn"></div><div id="ct-field-err"></div>';
   if (erros.length) {
     h += '<div class="ct-err"><b>Não é possível gerar o contrato:</b><ul>';
     erros.forEach(function (e) { h += '<li>' + esc(e) + '</li>'; });
@@ -2717,6 +2792,7 @@ async function ctOnPdf(inp) {
     await ctLoadTemplates();
     const rows = await ctReadPdfRows(f);
     ctPedido = ctParsePedido(rows);
+    await ctLoadMinutaInfo(ctPedido);
     ctRenderPedido();
   } catch (e) {
     ctPedido = null;
@@ -2757,6 +2833,7 @@ async function ctGenerate() {
       const nome = ('Contrato - ' + d.cliente).replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) + '.docx';
       ctDownload(res.blob, nome);
       let h = '<div class="ct-ok"><b>Contrato gerado e baixado.</b><ul>';
+      res.notas.unshift('Minuta utilizada: ' + ctMinutaLabel(tpl) + '.');
       if (edit.valor) res.notas.push('Valor editado manualmente (pedido: ' + d.orig.valor + '; contrato: ' + d.valor + ').');
       if (edit.escopo) res.notas.push('Escopo editado manualmente em relação ao pedido.');
       res.notas.forEach(function (n) { h += '<li>' + esc(n) + '</li>'; });
@@ -2776,6 +2853,7 @@ function ctReportHtml(rep, nome) {
     h += '<li class="' + (n ? 'ok' : 'warn') + '">' + (n ? '✓ ' : '! ') + esc(CT_FIELD_LABEL[k]) + ': ' + (n ? n + ' campo(s) encontrado(s)' : 'campo não encontrado') + '</li>';
   });
   h += '<li class="' + (rep.clausulas ? 'ok' : 'warn') + '">' + (rep.clausulas ? '✓ ' : '! ') + 'Cláusula do Décimo Terceiro: ' + (rep.clausulas ? 'presente' : 'ausente (pedidos com 13ª "Sim" serão bloqueados)') + '</li>';
+  h += '<li class="' + (rep.clausulas14 ? 'ok' : '') + '">' + (rep.clausulas14 ? '✓ ' : '· ') + 'Cláusula do Décimo Quarto: ' + (rep.clausulas14 ? 'presente (o vendedor precisará informar Sim ou Não ao gerar)' : 'ausente (normal para parceiros sem 14º)') + '</li>';
   h += '<li class="' + (rep.data ? 'ok' : 'warn') + '">' + (rep.data ? '✓ ' : '! ') + 'Data em "LOCAL E DATA": ' + (rep.data ? 'encontrada' : 'não encontrada') + '</li>';
   if (!rep.escopoSozinho) h += '<li class="warn">! O campo do Escopo está junto de outro texto no mesmo parágrafo</li>';
   rep.unknown.forEach(function (u) { h += '<li class="warn">! Campo desconhecido: ' + esc(u) + '</li>'; });
