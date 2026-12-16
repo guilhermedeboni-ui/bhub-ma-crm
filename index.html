@@ -389,7 +389,6 @@
     .ct-input[readonly], .ct-ta[readonly] { opacity: .75; }
     .ct-edited { font-size: 10px; font-weight: 700; color: #F59E0B; background: rgba(245,158,11,.12); border-radius: 10px; padding: 1px 7px; margin-left: 6px; }
     .ct-link { font-family: var(--font); font-size: 11px; background: none; border: none; color: var(--accent); cursor: pointer; padding: 0 0 0 6px; text-decoration: underline; }
-    .ct-minuta { display: flex; gap: 10px; align-items: center; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-top: 14px; }
     .ct-14 { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
     .ct-14 label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); padding: 4px 0; cursor: pointer; }
     .ct-14 label input[type=radio] { width: 16px; height: 16px; min-width: 16px; margin: 0; padding: 0; flex: none; accent-color: var(--accent); }
@@ -2715,14 +2714,13 @@ async function ctLoadMinutaInfo(d) {
 function ctMinutaLabel(tpl) {
   return (tpl.file_name || 'minuta') + (tpl.updated_at ? ' (atualizada em ' + new Date(tpl.updated_at).toLocaleDateString('pt-BR') + ')' : '');
 }
-async function ctDownloadMinuta() {
-  const d = ctPedido, msg = document.getElementById('ct-gen-msg');
-  const tpl = d ? ctFindTemplate(d.parceiro) : null;
-  if (!tpl) return;
+async function ctDownloadTpl(i) {
+  const t = ctTemplates[i], msg = document.getElementById('ct-tpl-msg');
+  if (!t) return;
   try {
-    const dl = await sb.storage.from(CONTRACT_BUCKET).download(tpl.file_path);
+    const dl = await sb.storage.from(CONTRACT_BUCKET).download(t.file_path);
     if (dl.error || !dl.data) throw new Error('Não consegui baixar a minuta.');
-    ctDownload(dl.data, tpl.file_name || 'minuta.docx');
+    ctDownload(dl.data, t.file_name || (t.partner_name + '.docx'));
   } catch (e) {
     if (msg) msg.innerHTML = '<div class="ct-err">' + esc(e && e.message ? e.message : 'Não consegui baixar a minuta.') + '</div>';
   }
@@ -2741,8 +2739,6 @@ function ctRenderPedido() {
   const pode = erros.length === 0 && podeEditar;
   const ro = podeEditar ? '' : ' readonly';
   let h = '';
-  if (tpl) h += '<div class="ct-minuta"><i class="ti ti-file-text"></i><div style="flex:1;min-width:0"><div class="ct-k">Minuta utilizada como referência</div><div class="ct-v">' + esc(ctMinutaLabel(tpl)) + '</div></div>' +
-    '<button type="button" class="btn-secondary" onclick="ctDownloadMinuta()"><i class="ti ti-download"></i> Baixar minuta</button></div>';
   h += '<div class="ct-grid">' +
     ctRow('Parceiro', d.parceiro) + ctRow('Plano', d.plano) + ctRow('Pedido', d.pedido) +
     ctRow('Cliente', d.cliente) + ctRow('CNPJ', d.cnpj) +
@@ -2872,6 +2868,7 @@ function ctRenderAdmin() {
   ctTemplates.forEach(function (t, i) {
     h += '<div class="ct-tpl"><div style="flex:1;min-width:0"><div style="font-weight:700;color:var(--text)">' + esc(t.partner_name) + '</div>' +
       '<div style="font-size:12px;color:var(--text-3)">' + esc(t.file_name || '') + (t.updated_at ? ' · atualizada em ' + esc(new Date(t.updated_at).toLocaleDateString('pt-BR')) : '') + '</div></div>' +
+      '<button class="btn-secondary" onclick="ctDownloadTpl(' + i + ')"><i class="ti ti-download"></i> Baixar</button>' +
       '<button class="btn-secondary" onclick="ctVerifyTpl(' + i + ')">Verificar</button>' +
       '<button class="btn-secondary" onclick="ctReplaceTpl(' + i + ')">Substituir</button>' +
       '<button class="btn-secondary" onclick="ctDeleteTpl(' + i + ')">Remover</button></div>';
